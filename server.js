@@ -606,6 +606,23 @@ async function tapXY(xy, labelStr) {
   await sleep(100);                 // settle: give every tap a chance to register
 }
 
+// Put the OTP (already on the clipboard) INTO the focused OTP box the SAME way a human does.
+//   'system-paste' (default) -> focus the box, then a REAL system paste (KEYCODE_PASTE). This is
+//                   identical to long-press -> "Paste" by hand, so the app fires the exact same
+//                   paste recognition it does for you. Use this if manual paste works but the
+//                   app's own Paste button doesn't register.
+//   'button-paste' -> focus the box, then tap the app's own Paste button (REGISTER.otpPasteXY).
+async function pasteClipIntoOtp() {
+  await tapXY(REGISTER.otpXY, 'OTP field (focus)');          // tap the box first, like your finger
+  await sleep(500);                                          // keyboard/field ready
+  if ((REGISTER.otpMode || 'system-paste') === 'button-paste' && REGISTER.otpPasteXY) {
+    await tapXY(REGISTER.otpPasteXY, 'app Paste button');
+  } else {
+    await dev.paste();                                       // KEYCODE_PASTE = manual long-press -> Paste
+    log('  system paste (KEYCODE_PASTE) into OTP box');
+  }
+}
+
 // Keep only digits (for PIN / OTP typed on the numeric keypad).
 function digitsOnly(s) {
   return String(s ?? '').replace(/\D/g, '');
@@ -973,16 +990,12 @@ const actions = {
     const mode = REGISTER.otpMode || 'button-paste';
     log('STEP otp=' + JSON.stringify(otp) + ' mode=' + mode);
 
-    if (mode === 'button-paste') {
-      // EXACTLY your hand: 1) OTP onto the clipboard (Clip Setter).  2) TAP THE OTP BOX to focus it
-      // (Clip Setter stole focus when it ran, and the Paste button only works on a focused field —
-      // this was the missing step).  3) tap the app's own Paste button.
-      if (!REGISTER.otpPasteXY) throw new Error('Set REGISTER.otpPasteXY to the app Paste button coordinate');
+    if (mode === 'button-paste' || mode === 'system-paste') {
+      // OTP onto the clipboard (Clip Setter), then insert it into the box the SAME way you do by hand
+      // (system paste by default — see pasteClipIntoOtp). This is what makes the app RECOGNISE it.
       await dev.setclip(otp);
       await sleep(800);                                    // clipboard set + Clip Setter returns to the app
-      await tapXY(REGISTER.otpXY, 'OTP field (focus)');    // focus the box first — like tapping it by hand
-      await sleep(500);                                    // let the keyboard + Paste button appear
-      await tapXY(REGISTER.otpPasteXY, 'app Paste button');
+      await pasteClipIntoOtp();
     } else {
       await tapXY(REGISTER.otpXY, 'OTP field');            // focus the field first for the a11y paths
       await sleep(400);
@@ -1631,6 +1644,17 @@ app.get('/tapsfinder', (req, res) => res.type('html').send(FINDER_HTML));
 app.get('/mydashboard', (req, res) => res.type('html').send(MYDASH_HTML));
 app.get('/mydashborad', (req, res) => res.type('html').send(MYDASH_HTML)); // alias (alt spelling)
 
+// /rawcheck — same controls as /mydashboard, but it's the DIRECT installed app (never the
+// Dual Space / parallel clones). The single-phone flows already launch the app by package, so
+// this page is the direct driver; only the title/subtitle differ so you can tell them apart.
+app.get('/rawcheck', (req, res) => res.type('html').send(
+  MYDASH_HTML
+    .replace('<title>My Dashboard</title>', '<title>Raw Check — direct app</title>')
+    .replace('<h1>My Dashboard</h1>', '<h1>Raw Check — direct app</h1>')
+    .replace('GadgetX automation — each button runs a server flow on the phone.',
+             'DIRECT app only — every button drives the installed app itself, NOT the Dual Space / parallel clones.')
+));
+
 app.get('/admin', (req, res) => res.type('html').send(ADMIN_HTML));
 app.get('/i/:id', (req, res) => res.type('html').send(INSTANCE_HTML));   // per-instance control page
 
@@ -1835,9 +1859,7 @@ app.post('/api/sms', (req, res) => {
       await sleep(600);
       await dev.setclip(sms.message);                       // exact SMS text, nothing stripped
       await sleep(800);                                     // clipboard set + Clip Setter returns to the app
-      await tapXY(REGISTER.otpXY, 'OTP field (focus)');     // focus the box first — like tapping it by hand
-      await sleep(500);                                     // keyboard + Paste button appear
-      await tapXY(REGISTER.otpPasteXY, 'app Paste button'); // [512,1416]
+      await pasteClipIntoOtp();                             // focus box + system paste (= your hand)
       await sleep(1000);
       await tapXY(REGISTER.otpNextXY, 'Confirm (otp)');     // [810,1736]
       log('  auto-OTP done');

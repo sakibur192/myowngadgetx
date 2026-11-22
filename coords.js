@@ -19,8 +19,13 @@ const REGISTER = {
   otpXY:        [247, 1145],   // OTP: first box
   otpNextXY:    [810, 1736],   // Confirm/Submit on the OTP page
   pageWaitMs:   1800,          // pause after each page change
-  otpMode:      'button-paste',// clipboard-set the SMS, then tap the app's Paste button (like a human)
-  otpPasteXY:   [512, 1416],   // the app's Paste BUTTON
+  // How the OTP goes into the box:
+  //   'system-paste' (DEFAULT) -> focus the box + a REAL system paste (KEYCODE_PASTE), exactly like
+  //                   long-press -> "Paste" by hand. Use this when manual paste is recognised by the
+  //                   app but tapping the app's own Paste button is NOT.
+  //   'button-paste' -> focus the box + tap the app's own Paste button (otpPasteXY) instead.
+  otpMode:      'system-paste',
+  otpPasteXY:   [512, 1416],   // the app's Paste BUTTON (only used when otpMode = 'button-paste')
   otpSubmit:    true,          // also tap otpNextXY (Confirm) after pasting the OTP
 };
 
