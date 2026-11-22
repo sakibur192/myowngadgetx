@@ -578,14 +578,12 @@ async function inputChars(text) {
 // anything with spaces/quotes/metachars goes base64 so the shell can't mangle it.
 async function setClipboard(text) {
   const t = String(text ?? '');
-  const safe = t.length > 0 && !/[\s"'`$\\<>|;&(){}\[\]*?!#~=]/.test(t);
-  let cmd;
-  if (safe) {
-    cmd = `am start -n ${CLIP_ACTIVITY} --es text ${t} --activity-no-animation`;
-  } else {
-    const b64 = Buffer.from(t, 'utf8').toString('base64');
-    cmd = `am start -n ${CLIP_ACTIVITY} --es b64 ${b64} --activity-no-animation`;
-  }
+  // ALWAYS base64 — never the plain --es text path. This guarantees the clipboard gets the text
+  // BYTE-FOR-BYTE: every space, line break (LF/CR), non-breaking space, zero-width char and any
+  // unicode is preserved exactly, and the Android shell can never interpret or mangle a character.
+  const b64 = Buffer.from(t, 'utf8').toString('base64');
+  log('  setclip bytes=' + Buffer.byteLength(t, 'utf8') + ' text=' + JSON.stringify(t).slice(0, 160));
+  const cmd = `am start -n ${CLIP_ACTIVITY} --es b64 ${b64} --activity-no-animation`;
   const out = await shell(cmd);
   if (/does not exist|unable to resolve|Error type/i.test(out || '')) {
     throw new Error('Clip Setter app not installed on the phone (install android-build/clip-setter). ' + (out || '').trim());
