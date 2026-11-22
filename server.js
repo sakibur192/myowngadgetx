@@ -976,10 +976,14 @@ const actions = {
     log('STEP otp=' + JSON.stringify(otp) + ' mode=' + mode);
 
     if (mode === 'button-paste') {
-      // 1) OTP onto the clipboard (Clip Setter).  2) tap the app's own Paste button — like your hand.
+      // EXACTLY your hand: 1) OTP onto the clipboard (Clip Setter).  2) TAP THE OTP BOX to focus it
+      // (Clip Setter stole focus when it ran, and the Paste button only works on a focused field —
+      // this was the missing step).  3) tap the app's own Paste button.
       if (!REGISTER.otpPasteXY) throw new Error('Set REGISTER.otpPasteXY to the app Paste button coordinate');
       await dev.setclip(otp);
-      await sleep(900);                                    // let the clipboard set + return to the app
+      await sleep(800);                                    // clipboard set + Clip Setter returns to the app
+      await tapXY(REGISTER.otpXY, 'OTP field (focus)');    // focus the box first — like tapping it by hand
+      await sleep(500);                                    // let the keyboard + Paste button appear
       await tapXY(REGISTER.otpPasteXY, 'app Paste button');
     } else {
       await tapXY(REGISTER.otpXY, 'OTP field');            // focus the field first for the a11y paths
@@ -1832,7 +1836,9 @@ app.post('/api/sms', (req, res) => {
     exclusive(async () => {
       await sleep(600);
       await dev.setclip(sms.message);                       // exact SMS text, nothing stripped
-      await sleep(900);                                     // clipboard set + return to the app
+      await sleep(800);                                     // clipboard set + Clip Setter returns to the app
+      await tapXY(REGISTER.otpXY, 'OTP field (focus)');     // focus the box first — like tapping it by hand
+      await sleep(500);                                     // keyboard + Paste button appear
       await tapXY(REGISTER.otpPasteXY, 'app Paste button'); // [512,1416]
       await sleep(1000);
       await tapXY(REGISTER.otpNextXY, 'Confirm (otp)');     // [810,1736]
@@ -1944,7 +1950,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .card h2{margin:0 0 12px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .key-row{display:flex;gap:8px}
 input[type=text],input[type=password],select,textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
-textarea{resize:vertical;min-height:52px}
+textarea{resize:vertical;min-height:130px}
 .stack{display:flex;flex-direction:column;gap:9px}
 .inline{display:flex;gap:8px}
 .inline>*{flex:1}
@@ -1997,7 +2003,7 @@ textarea{resize:vertical;min-height:52px}
     <div class="card">
       <h2>OTP</h2>
       <div class="inline">
-        <textarea id="otp" rows="3" placeholder="Paste the SMS (keeps line breaks) or just the code" style="font:inherit;white-space:pre-wrap;resize:vertical"></textarea>
+        <textarea id="otp" rows="6" placeholder="Paste the SMS (keeps line breaks) or just the code" style="font:inherit;white-space:pre-wrap;resize:vertical;min-height:140px"></textarea>
         <button class="btn go" onclick="sendOtp()">Fill OTP</button>
       </div>
       <p class="hint">Forwarded SMS also arrive automatically at /api/sms.</p>
@@ -2146,7 +2152,7 @@ button:disabled{opacity:.5;cursor:default}
   <div class="card locked" id="c3">
     <div class="step">Step 3 — OTP</div>
     <p class="hint">Paste the OTP (or whole SMS) and send it to the phone. It shows up in the <b>OTP Viewer</b> app on the phone — copy it there by hand and paste into GadgetX by hand.</p>
-    <textarea id="otp" rows="3" placeholder="Paste the OTP / SMS here (keeps line breaks)" style="width:100%;font:inherit;white-space:pre-wrap;resize:vertical"></textarea>
+    <textarea id="otp" rows="6" placeholder="Paste the OTP / SMS here (keeps line breaks)" style="width:100%;font:inherit;white-space:pre-wrap;resize:vertical;min-height:140px"></textarea>
     <button id="b3" onclick="doStep(3,'/api/sms',()=>({message:vraw('otp')}))">Send to phone</button>
     <div class="msg" id="m3"></div>
   </div>
@@ -2370,7 +2376,7 @@ button:disabled{opacity:.5;cursor:default}
   <div class="card">
     <h2>OTP / SMS</h2>
     <p class="sub">Paste the OTP SMS (or just the code) and send it to the phone. The registration flow waiting for the OTP will pick it up. Use this if the SIM phone isn't auto-forwarding.</p>
-    <textarea id="otpsms" rows="3" placeholder="Paste the full OTP SMS here" style="width:100%;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:14px ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;resize:vertical;margin-bottom:10px"></textarea>
+    <textarea id="otpsms" rows="6" placeholder="Paste the full OTP SMS here" style="width:100%;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:14px ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;resize:vertical;min-height:140px;margin-bottom:10px"></textarea>
     <button id="botp" onclick="run('sms','botp',{message:raw('otpsms')},'otpmsg')">Send OTP/SMS to phone</button>
     <div class="msg" id="otpmsg"></div>
   </div>
@@ -2488,7 +2494,7 @@ a{color:var(--accent)}
   <div class="card">
     <h2>OTP / SMS</h2>
     <p class="small muted" style="margin:0 0 6px">When Register is waiting for the OTP, paste the SMS (or code) and send it.</p>
-    <textarea id="otpsms" rows="2" placeholder="Paste the OTP SMS or code"></textarea>
+    <textarea id="otpsms" rows="6" placeholder="Paste the OTP SMS or code" style="white-space:pre-wrap;min-height:140px"></textarea>
     <button onclick="sendSms()">Send OTP/SMS to phone</button>
     <div class="msg" id="m_sms"></div>
   </div>
@@ -2623,7 +2629,7 @@ a{color:var(--accent)}
 
   <div class="card">
     <div class="small"><b>OTP / SMS</b> — when a Register is waiting for the OTP, paste the SMS (or just the code) and send it to the phone.</div>
-    <textarea id="otpsms" rows="2" placeholder="Paste the OTP SMS or the code here" style="width:100%;margin-top:8px;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:14px ui-monospace,Menlo,Consolas,monospace;resize:vertical"></textarea>
+    <textarea id="otpsms" rows="6" placeholder="Paste the OTP SMS or the code here" style="width:100%;margin-top:8px;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:14px ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;resize:vertical;min-height:140px"></textarea>
     <button style="margin-top:8px" onclick="sendSms()">Send OTP/SMS to phone</button>
     <div class="msg" id="smsmsg"></div>
   </div>

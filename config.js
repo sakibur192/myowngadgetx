@@ -4,13 +4,22 @@
  * No .env, no yml, no docker — just edit the values here and restart:
  *   pm2 restart gadgetx-control
  */
+// ======================================================================
+//  THE TWO APP PACKAGES — change these any time
+// ----------------------------------------------------------------------
+//  APP_PACKAGE    = YOUR app, the one being driven (the cloner may rename it).
+//                   This is the BASE/default; each cloned instance also keeps
+//                   its own package in the database (managed from /admin).
+//  CLONER_PACKAGE = the "parallel"/clone app that holds the clones
+//                   (Multi Parallel – Dual Space). Find it with:
+//                   pm list packages | grep -i dual
+// ======================================================================
+const APP_PACKAGE    = 'com.konasl.nagad';
+const CLONER_PACKAGE = 'multi.parallel.dualspace.cloner';
+
 module.exports = {
-  // ======================================================================
-  //  THE APP YOU DRIVE  (the cloner renames the package — set it here)
-  //  This is the BASE / default package. Each cloned instance also keeps
-  //  its own package in the database (managed from /admin).
-  // ======================================================================
-  PACKAGE: 'com.konasl.nagad',
+  // ===== The app you drive (see APP_PACKAGE above) =====
+  PACKAGE: APP_PACKAGE,
 
   // ===== Server =====
   PORT: 3900,
@@ -33,7 +42,7 @@ module.exports = {
   // (If instead you use App Cloner — each clone a separate package — set enabled:false.)
   DUAL_SPACE: {
     enabled: true,
-    pkg: 'multi.parallel.dualspace.cloner',   // the cloner app's OWN package (Multi Parallel – Dual Space)
+    pkg: CLONER_PACKAGE,            // the parallel/clone app's package (see CLONER_PACKAGE above)
     launchWaitMs: 2500,             // wait after launching Dual Space before tapping an icon
     openWaitMs: 4000,               // wait after tapping a clone icon for the app to open
 
@@ -48,7 +57,7 @@ module.exports = {
   },
 
   // ===== Database (cloned instances + their saved mobile/PIN). Install once: npm install pg =====
-  DATABASE_URL: 'postgres://postgres:91CCK4MrTdXbBU3dU86Y49o7VGkQiSsusBQJUDRhwNrtB8v8hfseh6PMjMrWRtoX@76.13.223.236:5470/postgres',
+  DATABASE_URL: process.env.DATABASE_URL || 'postgres://postgres:91CCK4MrTdXbBU3dU86Y49o7VGkQiSsusBQJUDRhwNrtB8v8hfseh6PMjMrWRtoX@76.13.223.236:5470/postgres',
 
   // ===== OTP / SMS =====
   OTP_REGEX: /\b(\d{4,8})\b/,              // how the OTP is pulled from an SMS
